@@ -1,4 +1,5 @@
 const {onCall, HttpsError, onRequest} = require("firebase-functions/v2/https");
+const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {defineSecret} = require("firebase-functions/params");
 const admin = require("firebase-admin");
 
@@ -523,3 +524,18 @@ exports.asaasWebhook = onRequest(
   }
 );
 
+// O Asaas desabilita a chave que fica 3 meses sem uso e a expira de vez com 6 meses. Esta leitura semanal
+// mantém a chave em uso; não cria nada, e o saldo lido não é guardado nem registrado.
+// Se a chave for recusada, asaasRequest registra o erro e a execução aparece como falha no Firebase.
+exports.checkAsaasKey = onSchedule(
+  {
+    schedule: "25 9 * * 1",
+    timeZone: "America/Sao_Paulo",
+    secrets: [asaasApiKey],
+    retryCount: 2,
+  },
+  async () => {
+    await asaasRequest("/finance/balance");
+    console.info("Chave do Asaas funcionando");
+  }
+);
